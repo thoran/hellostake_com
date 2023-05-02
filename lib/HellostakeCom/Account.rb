@@ -2,12 +2,15 @@
 # HellostakeCom::Account
 
 # 20230502
-# 0.0.0
+# 0.1.0
 
 # Capabilties:
 # 1. Go to the login page.
 # 2. Enter usename and password.
 # 3. Submit the form.
+# 0.1:
+# 4. Retrive the OTP.
+# 5. Enter/submit OTP.
 
 require 'WebAccount'
 
@@ -22,7 +25,7 @@ module HellostakeCom
       logged_out_xpath: '//a[@name="signinForm"]'
     }
 
-    def initialize(username: nil, password: nil)
+    def initialize(username: nil, password: nil, otp: nil)
       super(
         username: username, password: password,
         login_page_url: PAGE_IDS[:login_page_url],
@@ -32,9 +35,10 @@ module HellostakeCom
         logout_button_id: PAGE_IDS[:logout_button_id],
         logged_out_xpath: PAGE_IDS[:logged_out_xpath],
       )
+      @otp = otp
     end
 
-    def login(username: nil, password: nil)
+    def login(username: nil, password: nil, otp: nil)
       @logged_in = false
       username ||= self.username
       password ||= self.password
@@ -44,6 +48,7 @@ module HellostakeCom
         enter_username(username)
         enter_password(password)
         login_page_submit_button.click
+        enter_otp
       end
       @logged_in = driver_wait.until do
         driver.element_present?(:xpath, account_profile_link_xpath)
@@ -72,20 +77,20 @@ module HellostakeCom
 
     private
 
-    def login_page_username_xpath
+    def username_field_xpath
       '//input[@name="username"]'
     end
 
     def username_field
-      driver.find_element(:xpath, login_page_username_xpath)
+      driver.find_element(:xpath, username_field_xpath)
     end
 
-    def login_page_password_xpath
+    def password_field_xpath
       '//input[@name="password"]'
     end
 
     def password_field
-      driver.find_element(:xpath, login_page_password_xpath)
+      driver.find_element(:xpath, password_field_xpath)
     end
 
     def login_page_submit_button_xpath
@@ -110,6 +115,17 @@ module HellostakeCom
 
     def logout_link
       driver.find_element(xpath: logout_link_xpath)
+    end
+
+    def otp
+      `otp-cli clip stake`
+      `pbpaste`
+    end
+
+    def enter_otp
+      (2..7).each do |n|
+        driver.find_element(id: "input_#{n}").send_keys(otp[n - 2])
+      end
     end
 
     def driver
