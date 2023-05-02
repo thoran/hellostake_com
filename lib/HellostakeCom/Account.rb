@@ -2,7 +2,7 @@
 # HellostakeCom::Account
 
 # 20230502
-# 0.1.0
+# 0.2.0
 
 # Capabilties:
 # 1. Go to the login page.
@@ -11,6 +11,8 @@
 # 0.1:
 # 4. Retrive the OTP.
 # 5. Enter/submit OTP.
+# 0.2:
+# 6. Able to retrieve the session token.
 
 require 'WebAccount'
 
@@ -68,6 +70,10 @@ module HellostakeCom
       end
     end
     alias_method :logoff, :logout
+
+    def session_token
+      driver.execute_script('return localStorage.getItem("sessionKey");')
+    end
 
     # predicate methods
 
