@@ -1,43 +1,48 @@
 # HellostakeCom/Account.rb
 # HellostakeCom::Account
 
-# 20230502
-# 0.2.0
+# 20250918
+# 0.3.0
 
-# Capabilties:
-# 1. Go to the login page.
-# 2. Enter usename and password.
-# 3. Submit the form.
-# 0.1:
-# 4. Retrive the OTP.
-# 5. Enter/submit OTP.
-# 0.2:
-# 6. Able to retrieve the session token.
+# Changes:
+# -/0: Use Ruby TOTP library instead of shelling out, allow for headless operation, and fix for changes on the site.
+# 1. + require 'rotp'
+# 2. - otp()
+# 3. ~ enter_otp()
+# 4. ~ username_field_xpath()
+# 5. ~ password_field_xpath()
+# 6. ~ account_profile_link_xpath()
+# 7. ~ session_token()
+# 8. ~ initialize(): + headless:
+# 9. + headless?()
+# 10. ~ driver(): Fix call to ::Selenium::WebDriver.for; add --headless argument
 
+require 'rotp'
 require 'WebAccount'
 
 module HellostakeCom
   class Account < WebAccount
     PAGE_IDS = {
-      login_page_url: 'https://trading.hellostake.com/sign-in',
-      login_page_username_field_id: nil,
-      login_page_password_field_id: nil,
-      login_page_submit_button_id: nil,
-      logout_button_id: nil,
+      login_page_url: 'https://trading.hellostake.com/auth/login',
+      login_page_username_field_selector: nil,
+      login_page_password_field_selector: nil,
+      login_page_submit_button_selector: nil,
+      logout_button_selector: nil,
       logged_out_xpath: '//a[@name="signinForm"]'
     }
 
-    def initialize(username: nil, password: nil, otp: nil)
+    def initialize(username: nil, password: nil, otp: nil, headless: true)
       super(
         username: username, password: password,
         login_page_url: PAGE_IDS[:login_page_url],
-        login_page_username_field_id: PAGE_IDS[:login_page_username_field_id],
-        login_page_password_field_id: PAGE_IDS[:login_page_password_field_id],
-        login_page_submit_button_id: PAGE_IDS[:login_page_submit_button_id],
-        logout_button_id: PAGE_IDS[:logout_button_id],
+        login_page_username_field_selector: PAGE_IDS[:login_page_username_field_selector],
+        login_page_password_field_selector: PAGE_IDS[:login_page_password_field_selector],
+        login_page_submit_button_selector: PAGE_IDS[:login_page_submit_button_selector],
+        logout_button_selector: PAGE_IDS[:logout_button_selector],
         logged_out_xpath: PAGE_IDS[:logged_out_xpath],
       )
       @otp = otp
+      @headless = headless
     end
 
     def login(username: nil, password: nil, otp: nil)
@@ -72,7 +77,7 @@ module HellostakeCom
     alias_method :logoff, :logout
 
     def session_token
-      driver.execute_script('return localStorage.getItem("sessionKey");')
+      driver.execute_script('return localStorage.getItem("sessionKey");').tr('"', '')
     end
 
     # predicate methods
@@ -84,7 +89,7 @@ module HellostakeCom
     private
 
     def username_field_xpath
-      '//input[@name="username"]'
+      '//input[@type="email"]'
     end
 
     def username_field
@@ -92,7 +97,7 @@ module HellostakeCom
     end
 
     def password_field_xpath
-      '//input[@name="password"]'
+      '//input[@type="password"]'
     end
 
     def password_field
@@ -108,7 +113,7 @@ module HellostakeCom
     end
 
     def account_profile_link_xpath
-      '//a[@href="/account/profile"]'
+      '//app-icon[@icon="Navigation/Accounts more"]'
     end
 
     def account_profile_link
@@ -123,14 +128,9 @@ module HellostakeCom
       driver.find_element(xpath: logout_link_xpath)
     end
 
-    def otp
-      `otp-cli clip stake`
-      `pbpaste`
-    end
-
     def enter_otp
-      (2..7).each do |n|
-        driver.find_element(id: "input_#{n}").send_keys(otp[n - 2])
+      driver.find_elements(xpath: '//input[@autocomplete="one-time-code"]').each_with_index do |input, i|
+        input.send_keys(@otp[i])
       end
     end
 
@@ -138,7 +138,8 @@ module HellostakeCom
       @driver ||= (
         options = Selenium::WebDriver::Chrome::Options.new
         options.add_argument('--disable-blink-features=AutomationControlled')
-        driver = ::Selenium::WebDriver.for(:chrome, capabilities: [options])
+        options.add_argument('--headless') if headless?
+        driver = ::Selenium::WebDriver.for(:chrome, options: options)
         driver.manage.timeouts.implicit_wait = 5
         driver
       )
@@ -148,6 +149,10 @@ module HellostakeCom
 
     def account_profile_link_present?
       driver.element_present?(:xpath, account_profile_link_xpath)
+    end
+
+    def headless?
+      @headless
     end
 
     def logout_link_present?
