@@ -2,7 +2,7 @@
 # HellostakeCom::Account
 
 # 20261125
-# 0.3.1
+# 0.3.2
 
 # Changes:
 # -/0: Use Ruby TOTP library instead of shelling out, allow for headless operation, and fix for changes on the site.
@@ -22,6 +22,11 @@
 # 3. ~ initialize(): /logged_out_xpath:/logged_out_selector:/
 # 4. ~ logged_out?(): Uses logged_out_selector.
 # 5. ~ Gemfile: webaccount '~> 0.10'
+# 1/2: login() enters the one-time code it's given, rather than only one given to new().
+# 1. ~ login(): Passes its otp:, or new()'s, to enter_otp().
+# 2. ~ login(): - attempts, which was unused.
+# 3. ~ enter_otp(): + otp argument.
+# 4. - Brewfile: It was for the one-time code command, which 0.3.0 stopped calling.
 
 require 'webaccount'
 
@@ -54,13 +59,13 @@ module HellostakeCom
       @logged_in = false
       username ||= self.username
       password ||= self.password
-      attempts = 0
+      otp ||= @otp
       driver.attempt do
         get_login_page
         enter_username(username)
         enter_password(password)
         login_page_submit_button.click
-        enter_otp
+        enter_otp(otp)
       end
       @logged_in = driver_wait.until do
         driver.element_present?(:xpath, account_profile_link_xpath)
@@ -133,9 +138,9 @@ module HellostakeCom
       driver.find_element(xpath: logout_link_xpath)
     end
 
-    def enter_otp
+    def enter_otp(otp)
       driver.find_elements(xpath: '//input[@autocomplete="one-time-code"]').each_with_index do |input, i|
-        input.send_keys(@otp[i])
+        input.send_keys(otp[i])
       end
     end
 
