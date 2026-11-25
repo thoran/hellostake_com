@@ -1,3 +1,3 @@
 source 'https://rubygems.org'
 
-gem 'webaccount'
+gem 'webaccount', '~> 0.10'

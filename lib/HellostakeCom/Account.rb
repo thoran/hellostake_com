@@ -1,8 +1,8 @@
 # HellostakeCom/Account.rb
 # HellostakeCom::Account
 
-# 20250918
-# 0.3.0
+# 20261125
+# 0.3.1
 
 # Changes:
 # -/0: Use Ruby TOTP library instead of shelling out, allow for headless operation, and fix for changes on the site.
@@ -16,9 +16,14 @@
 # 8. ~ initialize(): + headless:
 # 9. + headless?()
 # 10. ~ driver(): Fix call to ::Selenium::WebDriver.for; add --headless argument
+# 0/1: Works with WebAccount 0.10.
+# 1. - require 'rotp': It was unused, and isn't in the Gemfile.
+# 2. /require 'WebAccount'/require 'webaccount'/: WebAccount's load file is webaccount.rb.
+# 3. ~ initialize(): /logged_out_xpath:/logged_out_selector:/
+# 4. ~ logged_out?(): Uses logged_out_selector.
+# 5. ~ Gemfile: webaccount '~> 0.10'
 
-require 'rotp'
-require 'WebAccount'
+require 'webaccount'
 
 module HellostakeCom
   class Account < WebAccount
@@ -39,7 +44,7 @@ module HellostakeCom
         login_page_password_field_selector: PAGE_IDS[:login_page_password_field_selector],
         login_page_submit_button_selector: PAGE_IDS[:login_page_submit_button_selector],
         logout_button_selector: PAGE_IDS[:logout_button_selector],
-        logged_out_xpath: PAGE_IDS[:logged_out_xpath],
+        logged_out_selector: {xpath: PAGE_IDS[:logged_out_xpath]},
       )
       @otp = otp
       @headless = headless
@@ -83,7 +88,7 @@ module HellostakeCom
     # predicate methods
 
     def logged_out?
-      driver.element_present?(:xpath, @logged_out_xpath)
+      driver.element_present?(logged_out_selector.keys.first, logged_out_selector.values.first)
     end
 
     private
