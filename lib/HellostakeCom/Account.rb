@@ -1,40 +1,6 @@
 # HellostakeCom/Account.rb
 # HellostakeCom::Account
 
-# 20261127
-# 0.3.3
-
-# Changes:
-# -/0: Use Ruby TOTP library instead of shelling out, allow for headless operation, and fix for changes on the site.
-# 1. + require 'rotp'
-# 2. - otp()
-# 3. ~ enter_otp()
-# 4. ~ username_field_xpath()
-# 5. ~ password_field_xpath()
-# 6. ~ account_profile_link_xpath()
-# 7. ~ session_token()
-# 8. ~ initialize(): + headless:
-# 9. + headless?()
-# 10. ~ driver(): Fix call to ::Selenium::WebDriver.for; add --headless argument
-# 0/1: Works with WebAccount 0.10.
-# 1. - require 'rotp': It was unused, and isn't in the Gemfile.
-# 2. /require 'WebAccount'/require 'webaccount'/: WebAccount's load file is webaccount.rb.
-# 3. ~ initialize(): /logged_out_xpath:/logged_out_selector:/
-# 4. ~ logged_out?(): Uses logged_out_selector.
-# 5. ~ Gemfile: webaccount '~> 0.10'
-# 1/2: login() enters the one-time code it's given, rather than only one given to new().
-# 1. ~ login(): Passes its otp:, or new()'s, to enter_otp().
-# 2. ~ login(): - attempts, which was unused.
-# 3. ~ enter_otp(): + otp argument.
-# 4. - Brewfile: It was for the one-time code command, which 0.3.0 stopped calling.
-# 2/3: still_logged_in?() and logout() recognise Stake's logged-in and logged-out pages.
-# 1. + require 'selenium-webdriver': Account uses Selenium itself.
-# 2. ~ Gemfile: + selenium-webdriver '>= 4.0'
-# 3. ~ PAGE_IDS: logged_out_xpath is the login page's email field, the anchor it named having gone from the site.
-# 4. - logged_out?(): WebAccount's, which waits for the page, is used.
-# 5. + still_logged_in?(): Checks for the accounts icon, WebAccount's checking for a logout button Stake doesn't have.
-# 6. ~ session_token(): Returns nil where there's no token, rather than raising NoMethodError.
-
 require 'selenium-webdriver'
 require 'webaccount'
 

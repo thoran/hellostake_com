@@ -1,0 +1,163 @@
+# test/HellostakeCom/Account_test.rb
+
+# Notes:
+# 1. No browser and no Stake: only what doesn't depend on the site is tested. Every account which might reach for its browser is given a stand-in, so as none is started.
+
+require_relative '../../lib/hellostake_com'
+
+require 'minitest/autorun'
+require 'minitest-spec-context'
+
+describe HellostakeCom::Account do
+  ACCOUNTS_ICON = '//app-icon[@icon="Navigation/Accounts more"]'
+  EMAIL_FIELD = '//input[@type="email"]'
+
+  def stand_in_input
+    input = Object.new
+    input.define_singleton_method(:send_keys){|keys| (@keys ||= []) << keys}
+    input.define_singleton_method(:keys){@keys || []}
+    input
+  end
+
+  # Shows the elements given in present, finds the inputs given, and has the token given in its local storage.
+  def stand_in_driver(present: [], inputs: [], token: nil)
+    driver = Object.new
+    driver.define_singleton_method(:attempt){|&block| block.call(self)}
+    driver.define_singleton_method(:element_present?){|_how, what| present.include?(what)}
+    driver.define_singleton_method(:find_elements){|*| inputs}
+    driver.define_singleton_method(:execute_script){|*| token}
+    driver
+  end
+
+  def account_with_driver(driver, **args)
+    account = HellostakeCom::Account.new(**args)
+    account.instance_variable_set(:@driver, driver)
+    account
+  end
+
+  # Records each step of the login rather than taking it, and waits no longer than it takes to look.
+  def account_recording_login(**args)
+    account = account_with_driver(stand_in_driver(present: [ACCOUNTS_ICON]), **args)
+    steps = []
+    submit_button = Object.new
+    submit_button.define_singleton_method(:click){steps << :submit}
+    wait = Object.new
+    wait.define_singleton_method(:until){|&block| block.call}
+    account.define_singleton_method(:get_login_page){steps << :get_login_page}
+    account.define_singleton_method(:enter_username){|username| steps << [:enter_username, username]}
+    account.define_singleton_method(:enter_password){|password| steps << [:enter_password, password]}
+    account.define_singleton_method(:login_page_submit_button){submit_button}
+    account.define_singleton_method(:enter_otp){|otp| steps << [:enter_otp, otp]}
+    account.define_singleton_method(:driver_wait){wait}
+    [account, steps]
+  end
+
+  describe "#username and #password" do
+    it "are those given" do
+      account = HellostakeCom::Account.new(username: 'investor@example.com', password: 'secret')
+      _(account.username).must_equal('investor@example.com')
+      _(account.password).must_equal('secret')
+    end
+
+    it "can be set after construction" do
+      account = HellostakeCom::Account.new
+      account.username, account.password = 'investor@example.com', 'secret'
+      _(account.username).must_equal('investor@example.com')
+      _(account.password).must_equal('secret')
+    end
+  end
+
+  describe "#initialize" do
+    it "logs in at Stake's login page" do
+      _(HellostakeCom::Account.new.login_page_url).must_equal('https://trading.hellostake.com/auth/login')
+    end
+
+    it "recognises a logged-out page by the login page's email field" do
+      _(HellostakeCom::Account.new.logged_out_selector).must_equal({xpath: EMAIL_FIELD})
+    end
+
+    it "runs the browser headless unless told otherwise" do
+      _(HellostakeCom::Account.new.send(:headless?)).must_equal(true)
+      _(HellostakeCom::Account.new(headless: false).send(:headless?)).must_equal(false)
+    end
+  end
+
+  describe "#login" do
+    it "enters the username and password, submits, and then enters the one-time code" do
+      account, steps = account_recording_login(username: 'investor@example.com', password: 'secret')
+      account.login(otp: '123456')
+      _(steps).must_equal([:get_login_page, [:enter_username, 'investor@example.com'], [:enter_password, 'secret'], :submit, [:enter_otp, '123456']])
+    end
+
+    it "uses the one-time code given to login over one given to new" do
+      account, steps = account_recording_login(otp: '111111')
+      account.login(otp: '222222')
+      _(steps.last).must_equal([:enter_otp, '222222'])
+    end
+
+    it "uses the one-time code given to new where login is given none" do
+      account, steps = account_recording_login(otp: '111111')
+      account.login
+      _(steps.last).must_equal([:enter_otp, '111111'])
+    end
+
+    it "uses the username and password given to login over those given to new" do
+      account, steps = account_recording_login(username: 'investor@example.com', password: 'secret')
+      account.login(username: 'trader@example.com', password: 'hidden', otp: '123456')
+      _(steps[1, 2]).must_equal([[:enter_username, 'trader@example.com'], [:enter_password, 'hidden']])
+    end
+
+    it "is logged in once the accounts icon shows" do
+      account, _steps = account_recording_login
+      account.login(otp: '123456')
+      _(account.logged_in?).must_equal(true)
+    end
+  end
+
+  describe "#enter_otp" do
+    it "types one digit into each of the one-time code's inputs" do
+      inputs = Array.new(6){stand_in_input}
+      account = account_with_driver(stand_in_driver(inputs: inputs))
+      account.send(:enter_otp, '123456')
+      _(inputs.map(&:keys)).must_equal([['1'], ['2'], ['3'], ['4'], ['5'], ['6']])
+    end
+  end
+
+  describe "#still_logged_in?" do
+    it "is true, and so is logged_in?, where the accounts icon shows" do
+      account = account_with_driver(stand_in_driver(present: [ACCOUNTS_ICON]))
+      _(account.still_logged_in?).must_equal(true)
+      _(account.logged_in?).must_equal(true)
+    end
+
+    it "is false, and so is logged_in?, where it doesn't" do
+      account = account_with_driver(stand_in_driver(present: [EMAIL_FIELD]))
+      account.instance_variable_set(:@logged_in, true)
+      _(account.still_logged_in?).must_equal(false)
+      _(account.logged_in?).must_equal(false)
+    end
+  end
+
+  describe "#logged_out?" do
+    it "is WebAccount's, which waits for the page" do
+      _(HellostakeCom::Account.instance_method(:logged_out?).owner).must_equal(WebAccount)
+    end
+
+    it "is true on the login page" do
+      account = account_with_driver(stand_in_driver(present: [EMAIL_FIELD]))
+      _(account.logged_out?).must_equal(true)
+    end
+  end
+
+  describe "#session_token" do
+    it "is the one in local storage, without its quotes" do
+      account = account_with_driver(stand_in_driver(token: '"abc123"'))
+      _(account.session_token).must_equal('abc123')
+    end
+
+    it "is nil where there's none" do
+      account = account_with_driver(stand_in_driver)
+      _(account.session_token).must_be_nil
+    end
+  end
+end

@@ -1,0 +1,79 @@
+# hellostake_com/CHANGELOG
+
+## 20261127
+
+0.4.0: + hellostake_com.gemspec, tests, CHANGELOG, LICENSE, README.md
+
+1. + hellostake_com.gemspec
+2. + HellostakeCom::VERSION
+3. + lib/hellostake_com.rb
+4. + Rakefile
+5. ~ Gemfile: The dependencies are the gemspec's.
+6. + test/HellostakeCom/Account_test.rb
+7. + CHANGELOG, LICENSE, README.md
+8. ~ HellostakeCom::Account: The header holds the name lines alone, its change notes being in this CHANGELOG.
+
+0.3.3: still_logged_in?() and logout() recognise Stake's logged-in and logged-out pages.
+
+1. + require 'selenium-webdriver': HellostakeCom::Account uses Selenium itself.
+2. ~ Gemfile: + selenium-webdriver '>= 4.0'
+3. ~ HellostakeCom::Account::PAGE_IDS: The logged_out_xpath is the login page's email field, the anchor it named having gone from the site.
+4. - HellostakeCom::Account#logged_out?: WebAccount's, which waits for the page, is used.
+5. + HellostakeCom::Account#still_logged_in?: Checks for the accounts icon, WebAccount's checking for a logout button Stake doesn't have.
+6. ~ HellostakeCom::Account#session_token: Returns nil where there's no token, rather than raising NoMethodError.
+
+
+## 20261125
+
+0.3.2: login() enters the one-time code it's given, rather than only one given to new().
+
+1. ~ HellostakeCom::Account#login: Passes its otp:, or new()'s, to enter_otp.
+2. ~ HellostakeCom::Account#login: - attempts, which was unused.
+3. ~ HellostakeCom::Account#enter_otp: Takes the code as an argument.
+4. - Brewfile: It was for the one-time code command, which 0.3.0 stopped calling.
+
+0.3.1: Works with WebAccount 0.10.
+
+1. - require 'rotp': It was unused, and isn't in the Gemfile.
+2. /require 'WebAccount'/require 'webaccount'/: WebAccount's load file is webaccount.rb.
+3. ~ HellostakeCom::Account#initialize: /logged_out_xpath:/logged_out_selector:/
+4. ~ HellostakeCom::Account#logged_out?: Uses logged_out_selector.
+5. ~ Gemfile: webaccount '~> 0.10'
+
+
+## 20250918
+
+0.3.0: Follows the site's new login page; the one-time code is passed in, and the browser can run headless.
+
+1. + require 'rotp'
+2. - HellostakeCom::Account#otp: The code is given to new() rather than got from otp-cli.
+3. ~ HellostakeCom::Account#enter_otp: Types the code into the inputs marked for a one-time code, whatever their ids.
+4. ~ HellostakeCom::Account::PAGE_IDS: The login page is /auth/login, and the *_id keys are *_selector keys, as WebAccount's.
+5. ~ HellostakeCom::Account#username_field_xpath, #password_field_xpath: The fields are found by their input types.
+6. ~ HellostakeCom::Account#account_profile_link_xpath: The link is the accounts icon.
+7. ~ HellostakeCom::Account#session_token: The token is returned without its quotes.
+8. ~ HellostakeCom::Account#initialize: + headless:, true unless given.
+9. + HellostakeCom::Account#headless?
+10. ~ HellostakeCom::Account#driver: Selenium::WebDriver.for is given options:, with --headless where headless.
+
+
+## 20230502
+
+0.2.0: + HellostakeCom::Account#session_token
+
+1. + HellostakeCom::Account#session_token: It's read from the page's local storage.
+
+0.1.0: The login enters a one-time code, got from otp-cli.
+
+1. + HellostakeCom::Account#otp: Runs otp-cli, and reads the code off the clipboard.
+2. + HellostakeCom::Account#enter_otp
+3. ~ HellostakeCom::Account#login: Calls enter_otp once the form is submitted.
+4. ~ HellostakeCom::Account#initialize, #login: + otp:, which was unused.
+5. /HellostakeCom::Account#login_page_username_xpath/username_field_xpath/
+6. /HellostakeCom::Account#login_page_password_xpath/password_field_xpath/
+7. + Brewfile: The tools otp-cli uses.
+
+0.0.0: Log into and out of Stake.
+
+1. + HellostakeCom::Account < WebAccount: initialize(username:, password:), login(), logout(), logged_out?().
+2. + Gemfile
