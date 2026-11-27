@@ -1,8 +1,8 @@
 # HellostakeCom/Account.rb
 # HellostakeCom::Account
 
-# 20261125
-# 0.3.2
+# 20261127
+# 0.3.3
 
 # Changes:
 # -/0: Use Ruby TOTP library instead of shelling out, allow for headless operation, and fix for changes on the site.
@@ -27,7 +27,15 @@
 # 2. ~ login(): - attempts, which was unused.
 # 3. ~ enter_otp(): + otp argument.
 # 4. - Brewfile: It was for the one-time code command, which 0.3.0 stopped calling.
+# 2/3: still_logged_in?() and logout() recognise Stake's logged-in and logged-out pages.
+# 1. + require 'selenium-webdriver': Account uses Selenium itself.
+# 2. ~ Gemfile: + selenium-webdriver '>= 4.0'
+# 3. ~ PAGE_IDS: logged_out_xpath is the login page's email field, the anchor it named having gone from the site.
+# 4. - logged_out?(): WebAccount's, which waits for the page, is used.
+# 5. + still_logged_in?(): Checks for the accounts icon, WebAccount's checking for a logout button Stake doesn't have.
+# 6. ~ session_token(): Returns nil where there's no token, rather than raising NoMethodError.
 
+require 'selenium-webdriver'
 require 'webaccount'
 
 module HellostakeCom
@@ -38,7 +46,7 @@ module HellostakeCom
       login_page_password_field_selector: nil,
       login_page_submit_button_selector: nil,
       logout_button_selector: nil,
-      logged_out_xpath: '//a[@name="signinForm"]'
+      logged_out_xpath: '//input[@type="email"]'
     }
 
     def initialize(username: nil, password: nil, otp: nil, headless: true)
@@ -87,13 +95,13 @@ module HellostakeCom
     alias_method :logoff, :logout
 
     def session_token
-      driver.execute_script('return localStorage.getItem("sessionKey");').tr('"', '')
+      driver.execute_script('return localStorage.getItem("sessionKey");')&.tr('"', '')
     end
 
     # predicate methods
 
-    def logged_out?
-      driver.element_present?(logged_out_selector.keys.first, logged_out_selector.values.first)
+    def still_logged_in?
+      @logged_in = account_profile_link_present?
     end
 
     private
