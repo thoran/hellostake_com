@@ -9,11 +9,17 @@ require 'minitest/autorun'
 require 'minitest-spec-context'
 
 describe HellostakeCom::Account do
-  ACCOUNTS_ICON = '//app-icon[@icon="Navigation/Accounts more"]'
-  EMAIL_FIELD = '//input[@type="email"]'
+  def accounts_icon
+    '//app-icon[@icon="Navigation/Accounts more"]'
+  end
+
+  def email_field
+    '//input[@type="email"]'
+  end
 
   def stand_in_input
     input = Object.new
+    input.define_singleton_method(:displayed?){true}
     input.define_singleton_method(:send_keys){|keys| (@keys ||= []) << keys}
     input.define_singleton_method(:keys){@keys || []}
     input
@@ -29,20 +35,26 @@ describe HellostakeCom::Account do
     driver
   end
 
+  # Calls its block once, rather than waiting.
+  def stand_in_wait
+    wait = Object.new
+    wait.define_singleton_method(:until){|&block| block.call}
+    wait
+  end
+
   def account_with_driver(driver, **args)
     account = HellostakeCom::Account.new(**args)
     account.instance_variable_set(:@driver, driver)
     account
   end
 
-  # Records each step of the login rather than taking it, and waits no longer than it takes to look.
+  # Records each step of the login rather than taking it.
   def account_recording_login(**args)
-    account = account_with_driver(stand_in_driver(present: [ACCOUNTS_ICON]), **args)
+    account = account_with_driver(stand_in_driver(present: [accounts_icon]), **args)
     steps = []
     submit_button = Object.new
     submit_button.define_singleton_method(:click){steps << :submit}
-    wait = Object.new
-    wait.define_singleton_method(:until){|&block| block.call}
+    wait = stand_in_wait
     account.define_singleton_method(:get_login_page){steps << :get_login_page}
     account.define_singleton_method(:enter_username){|username| steps << [:enter_username, username]}
     account.define_singleton_method(:enter_password){|password| steps << [:enter_password, password]}
@@ -67,22 +79,42 @@ describe HellostakeCom::Account do
     end
   end
 
-  describe "#initialize" do
+  describe "PAGE_SELECTORS" do
     it "logs in at Stake's login page" do
       _(HellostakeCom::Account.new.login_page_url).must_equal('https://trading.hellostake.com/auth/login')
     end
 
-    it "recognises a logged-out page by the login page's email field" do
-      _(HellostakeCom::Account.new.logged_out_selector).must_equal({xpath: EMAIL_FIELD})
+    it "finds the username by the login page's email field" do
+      _(HellostakeCom::Account.new.login_page_username_field_selector).must_equal({xpath: email_field})
     end
 
+    it "recognises a logged-out page by the login page's email field" do
+      _(HellostakeCom::Account.new.logged_out_selector).must_equal({xpath: email_field})
+    end
+
+    it "logs out by the accounts menu's Log out button" do
+      _(HellostakeCom::Account.new.logout_button_selector).must_equal({xpath: '//stake-logout-button//button'})
+    end
+  end
+
+  describe "#initialize" do
     it "runs the browser headless unless told otherwise" do
-      _(HellostakeCom::Account.new.send(:headless?)).must_equal(true)
-      _(HellostakeCom::Account.new(headless: false).send(:headless?)).must_equal(false)
+      _(HellostakeCom::Account.new.send(:driver_options).args).must_include('--headless=new')
+      _(HellostakeCom::Account.new(headless: false).send(:driver_options).args).wont_include('--headless=new')
     end
   end
 
   describe "#login" do
+    it "names the one missing, before starting the browser" do
+      account = HellostakeCom::Account.new(username: 'investor@example.com', password: 'secret')
+      _(_{account.login}.must_raise(ArgumentError).message).must_equal('otp is missing.')
+      _(account.instance_variable_get(:@driver)).must_be_nil
+    end
+
+    it "names every one missing" do
+      _(_{HellostakeCom::Account.new.login}.must_raise(ArgumentError).message).must_equal('username, password, otp are missing.')
+    end
+
     it "enters the username and password, submits, and then enters the one-time code" do
       account, steps = account_recording_login(username: 'investor@example.com', password: 'secret')
       account.login(otp: '123456')
@@ -90,13 +122,13 @@ describe HellostakeCom::Account do
     end
 
     it "uses the one-time code given to login over one given to new" do
-      account, steps = account_recording_login(otp: '111111')
+      account, steps = account_recording_login(username: 'investor@example.com', password: 'secret', otp: '111111')
       account.login(otp: '222222')
       _(steps.last).must_equal([:enter_otp, '222222'])
     end
 
     it "uses the one-time code given to new where login is given none" do
-      account, steps = account_recording_login(otp: '111111')
+      account, steps = account_recording_login(username: 'investor@example.com', password: 'secret', otp: '111111')
       account.login
       _(steps.last).must_equal([:enter_otp, '111111'])
     end
@@ -108,7 +140,7 @@ describe HellostakeCom::Account do
     end
 
     it "is logged in once the accounts icon shows" do
-      account, _steps = account_recording_login
+      account, _steps = account_recording_login(username: 'investor@example.com', password: 'secret')
       account.login(otp: '123456')
       _(account.logged_in?).must_equal(true)
     end
@@ -123,15 +155,51 @@ describe HellostakeCom::Account do
     end
   end
 
+  describe "#logout" do
+    # Records what's clicked and waited for; the logout button is given, or else isn't found.
+    def account_recording_logout(logout_button: nil)
+      account = account_with_driver(stand_in_driver(present: [email_field]))
+      account.instance_variable_set(:@logged_in, true)
+      steps = []
+      wait = stand_in_wait
+      account.define_singleton_method(:click){|selector| steps << [:click, selector]}
+      account.define_singleton_method(:wait_for){|selector| steps << [:wait_for, selector]}
+      account.define_singleton_method(:driver_wait){wait}
+      account.define_singleton_method(:logout_button){logout_button || raise(Selenium::WebDriver::Error::NoSuchElementError)}
+      [account, steps]
+    end
+
+    it "opens the accounts menu, waits for the logout button to show, clicks it, and is then logged out" do
+      logout_button = Object.new
+      logout_button.define_singleton_method(:click){@clicked = true}
+      logout_button.define_singleton_method(:clicked?){!!@clicked}
+      account, steps = account_recording_logout(logout_button: logout_button)
+      account.logout
+      _(steps).must_equal([[:click, {xpath: accounts_icon}], [:wait_for, {xpath: '//stake-logout-button//button'}]])
+      _(logout_button.clicked?).must_equal(true)
+      _(account.logged_in?).must_equal(false)
+    end
+
+    it "raises where the logout button isn't found, rather than doing nothing" do
+      account, _steps = account_recording_logout
+      _{account.logout}.must_raise(Selenium::WebDriver::Error::NoSuchElementError)
+      _(account.logged_in?).must_equal(true)
+    end
+
+    it "is aliased as logoff" do
+      _(HellostakeCom::Account.instance_method(:logoff)).must_equal(HellostakeCom::Account.instance_method(:logout))
+    end
+  end
+
   describe "#still_logged_in?" do
     it "is true, and so is logged_in?, where the accounts icon shows" do
-      account = account_with_driver(stand_in_driver(present: [ACCOUNTS_ICON]))
+      account = account_with_driver(stand_in_driver(present: [accounts_icon]))
       _(account.still_logged_in?).must_equal(true)
       _(account.logged_in?).must_equal(true)
     end
 
     it "is false, and so is logged_in?, where it doesn't" do
-      account = account_with_driver(stand_in_driver(present: [EMAIL_FIELD]))
+      account = account_with_driver(stand_in_driver(present: [email_field]))
       account.instance_variable_set(:@logged_in, true)
       _(account.still_logged_in?).must_equal(false)
       _(account.logged_in?).must_equal(false)
@@ -144,7 +212,7 @@ describe HellostakeCom::Account do
     end
 
     it "is true on the login page" do
-      account = account_with_driver(stand_in_driver(present: [EMAIL_FIELD]))
+      account = account_with_driver(stand_in_driver(present: [email_field]))
       _(account.logged_out?).must_equal(true)
     end
   end

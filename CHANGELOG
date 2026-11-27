@@ -2,6 +2,21 @@
 
 ## 20261127
 
+0.5.0: HellostakeCom::Account follows WebAccount 0.10's conventions, and login names whatever is missing.
+
+1. /HellostakeCom::Account::PAGE_IDS/PAGE_SELECTORS/: Its values are selectors, and it holds the one-time code's inputs and the accounts icon alongside WebAccount's.
+2. ~ HellostakeCom::Account::PAGE_SELECTORS: The logout button is the accounts menu's Log out button, the logout link having gone from the site.
+3. ~ HellostakeCom::Account#initialize: Passes headless: to WebAccount.
+4. - HellostakeCom::Account#driver, #headless?: WebAccount's driver is used, which masks the automation flags and runs headless where told.
+5. ~ HellostakeCom::Account#login: Raises ArgumentError naming the username, password or one-time code missing, before starting the browser.
+6. ~ HellostakeCom::Account#logout: Opens the accounts menu and waits for the logout button to show, then logs out as WebAccount does, raising where the logout button isn't found rather than doing nothing.
+7. ~ HellostakeCom::Account#enter_otp: Waits for the one-time code's inputs, the implicit wait having gone with the scraper's own driver.
+8. - HellostakeCom::Account#username_field, #password_field, #login_page_submit_button: WebAccount's find them by PAGE_SELECTORS.
+9. - HellostakeCom::Account#account_profile_link, #logout_link, #logout_link_present?, and the *_xpath methods
+10. ~ test/HellostakeCom/Account_test.rb: The selectors, missing values and logout are tested.
+11. ~ README.md: - Limitations. The one-time code section says what login raises.
+12. ~ LICENSE: The years are 2023-2026, from when the code began.
+
 0.4.0: + hellostake_com.gemspec, tests, CHANGELOG, LICENSE, README.md
 
 1. + hellostake_com.gemspec

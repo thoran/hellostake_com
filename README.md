@@ -50,20 +50,14 @@ Stake asks for a one-time code after the password, from the authenticator app th
 ```
 Where both are given, `login`'s is used. A code given to `login` is used for that login alone. A one-time code is good for only half a minute or so, so it's best given to `login` as it's got.
 
+Where the username, password or one-time code is missing, `login` raises an `ArgumentError` naming each one, before starting the browser.
+
 ### The browser
 
 The browser is Chrome, started with its automation flags masked. It runs headless unless `headless: false` is given:
 ```ruby
   HellostakeCom::Account.new(username: email_address, password: password, headless: false)
 ```
-
-## Limitations
-
-The selectors were taken from the live site in 2025. A change to Stake's login page, or to its navigation, will break it.
-
-Where the username, password or one-time code isn't given, `login` fails in the browser, rather than saying which is missing.
-
-The tests use a stand-in for the browser, so as they don't depend on Stake's site. Whether the selectors still match the site is found only by logging in.
 
 ## Contributing
 

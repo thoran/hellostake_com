@@ -6,27 +6,20 @@ require 'webaccount'
 
 module HellostakeCom
   class Account < WebAccount
-    PAGE_IDS = {
+    PAGE_SELECTORS = {
       login_page_url: 'https://trading.hellostake.com/auth/login',
-      login_page_username_field_selector: nil,
-      login_page_password_field_selector: nil,
-      login_page_submit_button_selector: nil,
-      logout_button_selector: nil,
-      logged_out_xpath: '//input[@type="email"]'
+      login_page_username_field_selector: {xpath: '//input[@type="email"]'},
+      login_page_password_field_selector: {xpath: '//input[@type="password"]'},
+      login_page_submit_button_selector: {xpath: '//button[@type="submit"]'},
+      otp_inputs_selector: {xpath: '//input[@autocomplete="one-time-code"]'},
+      account_profile_link_selector: {xpath: '//app-icon[@icon="Navigation/Accounts more"]'},
+      logout_button_selector: {xpath: '//stake-logout-button//button'},
+      logged_out_selector: {xpath: '//input[@type="email"]'},
     }
 
     def initialize(username: nil, password: nil, otp: nil, headless: true)
-      super(
-        username: username, password: password,
-        login_page_url: PAGE_IDS[:login_page_url],
-        login_page_username_field_selector: PAGE_IDS[:login_page_username_field_selector],
-        login_page_password_field_selector: PAGE_IDS[:login_page_password_field_selector],
-        login_page_submit_button_selector: PAGE_IDS[:login_page_submit_button_selector],
-        logout_button_selector: PAGE_IDS[:logout_button_selector],
-        logged_out_selector: {xpath: PAGE_IDS[:logged_out_xpath]},
-      )
+      super(username: username, password: password, headless: headless)
       @otp = otp
-      @headless = headless
     end
 
     def login(username: nil, password: nil, otp: nil)
@@ -34,6 +27,7 @@ module HellostakeCom
       username ||= self.username
       password ||= self.password
       otp ||= @otp
+      validate_args(login_page_url: login_page_url, username: username, password: password, otp: otp)
       driver.attempt do
         get_login_page
         enter_username(username)
@@ -41,22 +35,15 @@ module HellostakeCom
         login_page_submit_button.click
         enter_otp(otp)
       end
-      @logged_in = driver_wait.until do
-        driver.element_present?(:xpath, account_profile_link_xpath)
-      end
+      @logged_in = driver_wait.until{account_profile_link_present?}
     end
     alias_method :logon, :login
 
+    # The logout button is in the accounts menu, so as the menu is opened first. The button is waited for until it's shown, since a click while the menu is opening goes to the profile page instead.
     def logout
-      if account_profile_link_present?
-        account_profile_link.click
-        if logout_link_present?
-          logout_link.click
-          if logged_out?
-            @logged_in = false
-          end
-        end
-      end
+      click(account_profile_link_selector)
+      wait_for(logout_button_selector)
+      super
     end
     alias_method :logoff, :logout
 
@@ -72,75 +59,28 @@ module HellostakeCom
 
     private
 
-    def username_field_xpath
-      '//input[@type="email"]'
+    # page selectors
+
+    def otp_inputs_selector
+      page_selectors[:otp_inputs_selector]
     end
 
-    def username_field
-      driver.find_element(:xpath, username_field_xpath)
+    def account_profile_link_selector
+      page_selectors[:account_profile_link_selector]
     end
 
-    def password_field_xpath
-      '//input[@type="password"]'
-    end
+    # logging in
 
-    def password_field
-      driver.find_element(:xpath, password_field_xpath)
-    end
-
-    def login_page_submit_button_xpath
-      '//button[@type="submit"]'
-    end
-
-    def login_page_submit_button
-      driver.find_element(xpath: login_page_submit_button_xpath)
-    end
-
-    def account_profile_link_xpath
-      '//app-icon[@icon="Navigation/Accounts more"]'
-    end
-
-    def account_profile_link
-      driver.find_element(xpath: account_profile_link_xpath)
-    end
-
-    def logout_link_xpath
-      '//a[@class="logout"]'
-    end
-
-    def logout_link
-      driver.find_element(xpath: logout_link_xpath)
-    end
-
+    # The inputs appear once the password is submitted, so as they're waited for.
     def enter_otp(otp)
-      driver.find_elements(xpath: '//input[@autocomplete="one-time-code"]').each_with_index do |input, i|
-        input.send_keys(otp[i])
-      end
-    end
-
-    def driver
-      @driver ||= (
-        options = Selenium::WebDriver::Chrome::Options.new
-        options.add_argument('--disable-blink-features=AutomationControlled')
-        options.add_argument('--headless') if headless?
-        driver = ::Selenium::WebDriver.for(:chrome, options: options)
-        driver.manage.timeouts.implicit_wait = 5
-        driver
-      )
+      wait_for(otp_inputs_selector)
+      driver.find_elements(*otp_inputs_selector.first).each_with_index{|input, i| input.send_keys(otp[i])}
     end
 
     # private predicate methods
 
     def account_profile_link_present?
-      driver.element_present?(:xpath, account_profile_link_xpath)
-    end
-
-    def headless?
-      @headless
-    end
-
-    def logout_link_present?
-      driver.element_present?(:xpath, logout_link_xpath)
+      driver.element_present?(*account_profile_link_selector.first)
     end
   end
 end
