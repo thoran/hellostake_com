@@ -6,6 +6,8 @@ require 'webaccount'
 
 module HellostakeCom
   class Account < WebAccount
+    class LoginFailed < StandardError; end
+
     PAGE_SELECTORS = {
       login_page_url: 'https://trading.hellostake.com/auth/login',
       login_page_username_field_selector: {xpath: '//input[@type="email"]'},
@@ -28,15 +30,16 @@ module HellostakeCom
       password ||= self.password
       otp ||= @otp
       validate_args(login_page_url: login_page_url, username: username, password: password, otp: otp)
+      validate_otp(otp)
       driver.attempt do
         get_login_page
         enter_username(username)
         enter_password(password)
         sleep 0.5
         login_page_submit_button.click
-        enter_otp(otp)
+        enter_otp(otp.to_s)
       end
-      @logged_in = driver_wait.until{account_profile_link_present?}
+      @logged_in = wait_for_accounts_icon
     end
     alias_method :logon, :login
 
@@ -72,10 +75,28 @@ module HellostakeCom
 
     # logging in
 
+    def validate_otp(otp)
+      return if otp.to_s.match?(/\A\d{6}\z/)
+      raise ArgumentError, "otp is not six digits."
+    end
+
     # The inputs appear once the password is submitted, so as they're waited for.
     def enter_otp(otp)
-      wait_for(otp_inputs_selector)
+      wait_for_otp_inputs
       driver.find_elements(*otp_inputs_selector.first).each_with_index{|input, i| input.send_keys(otp[i])}
+    end
+
+    # LoginFailed, unlike Selenium's TimeoutError, isn't retried by driver.attempt, so as a refused login isn't submitted again.
+    def wait_for_otp_inputs
+      wait_for(otp_inputs_selector)
+    rescue Selenium::WebDriver::Error::TimeoutError
+      raise LoginFailed, "Stake didn't ask for the one-time code: it refused the login."
+    end
+
+    def wait_for_accounts_icon
+      driver_wait.until{account_profile_link_present?}
+    rescue Selenium::WebDriver::Error::TimeoutError
+      raise LoginFailed, "Stake didn't log in once the one-time code was entered: it may be wrong or have expired."
     end
 
     # private predicate methods

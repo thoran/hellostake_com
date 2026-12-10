@@ -50,7 +50,20 @@ Stake asks for a one-time code after the password, from the authenticator app th
 ```
 Where both are given, `login`'s is used. A code given to `login` is used for that login alone. A one-time code is good for only half a minute or so, so it's best given to `login` as it's got.
 
-Where the username, password or one-time code is missing, `login` raises an `ArgumentError` naming each one, before starting the browser.
+The code is its six digits, as a String, or as an Integer where it doesn't begin with 0.
+
+Where the username, password or one-time code is missing, `login` raises an `ArgumentError` naming each one, before starting the browser. So it does where the one-time code isn't six digits.
+
+### A failed login
+
+Where Stake doesn't ask for the one-time code, or doesn't log in once it's entered, `login` raises `HellostakeCom::Account::LoginFailed`, its message saying which. The password isn't submitted again.
+```ruby
+  begin
+    stake_account.login(otp: '123456')
+  rescue HellostakeCom::Account::LoginFailed => e
+    warn e.message
+  end
+```
 
 ### The browser
 

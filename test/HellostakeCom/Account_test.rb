@@ -35,10 +35,18 @@ describe HellostakeCom::Account do
     driver
   end
 
-  # Calls its block once, rather than waiting.
+  # As stand_in_driver, but retrying as WebAccount's driver does.
+  def retrying_driver(**args)
+    driver = stand_in_driver(**args)
+    driver.singleton_class.send(:remove_method, :attempt)
+    driver.extend(Thoran::Selenium::WebDriver::Driver::Attempt)
+    driver
+  end
+
+  # Calls its block once, rather than waiting, and times out where it's false.
   def stand_in_wait
     wait = Object.new
-    wait.define_singleton_method(:until){|&block| block.call}
+    wait.define_singleton_method(:until){|&block| block.call || raise(Selenium::WebDriver::Error::TimeoutError)}
     wait
   end
 
@@ -49,8 +57,8 @@ describe HellostakeCom::Account do
   end
 
   # Records each step of the login rather than taking it.
-  def account_recording_login(**args)
-    account = account_with_driver(stand_in_driver(present: [accounts_icon]), **args)
+  def account_recording_login(driver: stand_in_driver(present: [accounts_icon]), **args)
+    account = account_with_driver(driver, **args)
     steps = []
     submit_button = Object.new
     submit_button.define_singleton_method(:click){steps << :submit}
@@ -144,6 +152,34 @@ describe HellostakeCom::Account do
       account, _steps = account_recording_login(username: 'investor@example.com', password: 'secret')
       account.login(otp: '123456')
       _(account.logged_in?).must_equal(true)
+    end
+
+    it "takes a one-time code given as an Integer as its digits" do
+      account, steps = account_recording_login(username: 'investor@example.com', password: 'secret')
+      account.login(otp: 123456)
+      _(steps.last).must_equal([:enter_otp, '123456'])
+    end
+
+    it "says where the one-time code isn't six digits, before starting the browser" do
+      account = HellostakeCom::Account.new(username: 'investor@example.com', password: 'secret')
+      ['12345', '1234567', '12345a', 12345].each do |otp|
+        _(_{account.login(otp: otp)}.must_raise(ArgumentError).message).must_equal('otp is not six digits.')
+      end
+      _(account.instance_variable_get(:@driver)).must_be_nil
+    end
+
+    it "raises LoginFailed, without submitting the password again, where the one-time code isn't asked for" do
+      account, steps = account_recording_login(driver: retrying_driver, username: 'investor@example.com', password: 'secret')
+      account.singleton_class.send(:remove_method, :enter_otp)
+      _(_{account.login(otp: '123456')}.must_raise(HellostakeCom::Account::LoginFailed).message).must_match(/refused the login/)
+      _(steps.count(:submit)).must_equal(1)
+      _(account.logged_in?).must_equal(false)
+    end
+
+    it "raises LoginFailed where the accounts icon doesn't show once the one-time code is entered" do
+      account, _steps = account_recording_login(driver: stand_in_driver, username: 'investor@example.com', password: 'secret')
+      _(_{account.login(otp: '123456')}.must_raise(HellostakeCom::Account::LoginFailed).message).must_match(/one-time code was entered/)
+      _(account.logged_in?).must_equal(false)
     end
   end
 

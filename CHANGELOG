@@ -2,6 +2,16 @@
 
 ## 20261210
 
+0.6.0: login raises HellostakeCom::Account::LoginFailed where Stake doesn't log in, and takes the one-time code as six digits, String or Integer.
+
+1. + HellostakeCom::Account::LoginFailed
+2. ~ HellostakeCom::Account#login: Raises LoginFailed where the accounts icon doesn't show once the one-time code is entered, rather than Selenium's TimeoutError.
+3. ~ HellostakeCom::Account#login: Raises ArgumentError where the one-time code isn't six digits, before starting the browser. An Integer is entered as its digits, rather than as its bits.
+4. ~ HellostakeCom::Account#enter_otp: Raises LoginFailed where the one-time code's inputs don't show. Not being one of the errors driver.attempt retries, the password isn't submitted again.
+5. + HellostakeCom::Account#validate_otp, #wait_for_otp_inputs, #wait_for_accounts_icon
+6. ~ test/HellostakeCom/Account_test.rb: Failed logins and the one-time code's form are tested.
+7. ~ README.md: The one-time code section says what form the code takes. + A failed login.
+
 0.5.1: login pauses before submitting, so as Stake doesn't refuse a correct password.
 
 1. ~ HellostakeCom::Account#login: Sleeps half a second between entering the password and submitting it. Stake answered "Invalid email or password" to a correct one submitted the moment it was typed.
