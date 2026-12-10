@@ -32,6 +32,7 @@ module HellostakeCom
         get_login_page
         enter_username(username)
         enter_password(password)
+        sleep 0.5
         login_page_submit_button.click
         enter_otp(otp)
       end

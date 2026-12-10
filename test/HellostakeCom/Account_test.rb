@@ -58,6 +58,7 @@ describe HellostakeCom::Account do
     account.define_singleton_method(:get_login_page){steps << :get_login_page}
     account.define_singleton_method(:enter_username){|username| steps << [:enter_username, username]}
     account.define_singleton_method(:enter_password){|password| steps << [:enter_password, password]}
+    account.define_singleton_method(:sleep){|seconds| steps << [:sleep, seconds]}
     account.define_singleton_method(:login_page_submit_button){submit_button}
     account.define_singleton_method(:enter_otp){|otp| steps << [:enter_otp, otp]}
     account.define_singleton_method(:driver_wait){wait}
@@ -115,10 +116,10 @@ describe HellostakeCom::Account do
       _(_{HellostakeCom::Account.new.login}.must_raise(ArgumentError).message).must_equal('username, password, otp are missing.')
     end
 
-    it "enters the username and password, submits, and then enters the one-time code" do
+    it "enters the username and password, pauses, submits, and then enters the one-time code" do
       account, steps = account_recording_login(username: 'investor@example.com', password: 'secret')
       account.login(otp: '123456')
-      _(steps).must_equal([:get_login_page, [:enter_username, 'investor@example.com'], [:enter_password, 'secret'], :submit, [:enter_otp, '123456']])
+      _(steps).must_equal([:get_login_page, [:enter_username, 'investor@example.com'], [:enter_password, 'secret'], [:sleep, 0.5], :submit, [:enter_otp, '123456']])
     end
 
     it "uses the one-time code given to login over one given to new" do

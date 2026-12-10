@@ -1,5 +1,12 @@
 # hellostake_com/CHANGELOG
 
+## 20261210
+
+0.5.1: login pauses before submitting, so as Stake doesn't refuse a correct password.
+
+1. ~ HellostakeCom::Account#login: Sleeps half a second between entering the password and submitting it. Stake answered "Invalid email or password" to a correct one submitted the moment it was typed.
+2. ~ test/HellostakeCom/Account_test.rb: The login's steps include the pause.
+
 ## 20261127
 
 0.5.0: HellostakeCom::Account follows WebAccount 0.10's conventions, and login names whatever is missing.
